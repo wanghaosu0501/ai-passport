@@ -2,6 +2,14 @@ build/
 sdkconfig
 sdkconfig.old
 managed_components/
+
+# 打包生成的曲库与源音频（体积大，不进版本库）
+/assets/music.bin
+/music/
+
+# 本地参考资料与固件备份，不进版本库
+/_ref/
+/firmware_backup/
 .vscode/
 .idea/
 

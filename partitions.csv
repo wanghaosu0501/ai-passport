@@ -1,4 +1,7 @@
-# Name,   Type, SubType, Offset,   Size,     Flags
-nvs,      data, nvs,     0x9000,   0x6000,
-phy_init, data, phy,     0xf000,   0x1000,
-factory,  app,  factory, 0x10000,  0x7f0000,
+# AI Passport 随身听：2MB 固件 + 6.19MB 曲库
+# 曲库不挂文件系统，由 player 组件用 esp_partition_mmap 只读映射后自行解析
+# Name,    Type, SubType, Offset,   Size
+nvs,       data, nvs,     0x9000,   0x6000
+phy_init,  data, phy,     0xF000,   0x1000
+factory,   app,  factory, 0x10000,  0x200000
+assets,    data, spiffs,  0x210000, 0x5F0000
