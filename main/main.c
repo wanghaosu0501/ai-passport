@@ -146,8 +146,8 @@ static void app_tick(void)
         s_play_acc_us = 0;
     }
 
-    // --- 无操作自动息屏（播放继续，背光关掉）---
-    if (!s_dimmed && now - s_last_act_us > DIM_AFTER_US) {
+    // --- 无操作自动息屏（播放继续，背光关掉；设置页可以关掉这个行为）---
+    if (!s_dimmed && settings_autodim() && now - s_last_act_us > DIM_AFTER_US) {
         s_dimmed = true;
         bsp_display_backlight(0);
     }
@@ -192,6 +192,18 @@ void app_main(void)
     player_set_volume(settings_volume());
     player_set_speed((float)settings_speed_pct() / 100.0f);
     player_set_mode(settings_play_mode());
+
+    // 收藏清单打到日志：PC 端 tools/fetch_music.py 可以照着这个口味找免费授权的歌
+    int fav_n = 0;
+    for (int i = 0; i < player_count(); i++) {
+        if (settings_fav(i)) {
+            ESP_LOGI(TAG, "收藏[%d] %s", i, player_name(i));
+            fav_n++;
+        }
+    }
+    if (fav_n == 0) {
+        ESP_LOGI(TAG, "收藏：暂无（列表页长按上/下 可标记）");
+    }
     player_ui_init();
     // 首帧由 LVGL 任务异步刷出；背光在界面建好后才开，避免上电白屏。
     bsp_display_backlight(settings_brightness());

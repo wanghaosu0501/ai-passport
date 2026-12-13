@@ -4,7 +4,7 @@
 //           长按上/下 收藏或取消收藏（行内紫点），长按 OK 进设置
 //   播放页：生成式渐变封面 + 歌名 + 进度 + 状态，单击 OK 暂停，单击上/下 切歌，
 //           长按上/下 快退/快进 10 秒，长按 OK 返回
-//   设置页：倍速 / 音量 / 亮度 / 模式 / 睡眠，单击上/下 选行，OK 切数值，长按 OK 返回
+//   设置页：倍速 / 音量 / 亮度 / 模式 / 睡眠 / 息屏，单击上/下 选行，OK 切数值，长按 OK 返回
 // 控件一次建好，按键只改文本与样式；刷新由 LVGL 定时器驱动，且只在值变化时才写 label，
 // 否则 5 次/秒的重绘会抢走播放任务的 CPU，I2S 直接断音。
 #include "player_ui.h"
@@ -37,10 +37,10 @@ LV_FONT_DECLARE(ui_font_cjk24);
 #define ROW_STEP    40
 #define SAFE_X      16
 
-// 设置页 5 项：行高从 48 收到 34，行距 42，才放得下多出来的「模式」「睡眠」
-#define SET_Y0      70
-#define SET_H       34
-#define SET_STEP    42
+// 设置页 6 项：行高 30、行距 37，从 y=62 排到 y=277，「息屏」开关也放得下
+#define SET_Y0      62
+#define SET_H       30
+#define SET_STEP    37
 
 #define SEEK_STEP_MS 10000
 
@@ -53,7 +53,7 @@ LV_FONT_DECLARE(ui_font_cjk24);
 #define C_TRACK     0x232C38
 
 enum { PAGE_LIST, PAGE_PLAYER, PAGE_SET };
-enum { SET_SPEED, SET_VOLUME, SET_BRIGHT, SET_MODE, SET_SLEEP, SET_COUNT };
+enum { SET_SPEED, SET_VOLUME, SET_BRIGHT, SET_MODE, SET_SLEEP, SET_AUTODIM, SET_COUNT };
 
 static const uint16_t SPEEDS[] = { 50, 75, 100, 125, 150, 175, 200 };
 static const uint16_t VOLUMES[] = { 10, 20, 30, 40, 50, 60, 70, 80, 90, 100 };
@@ -87,7 +87,7 @@ static lv_obj_t *s_set_rows[SET_COUNT];
 static lv_obj_t *s_set_marks[SET_COUNT];
 static lv_obj_t *s_set_names[SET_COUNT];
 static lv_obj_t *s_set_values[SET_COUNT];
-static int s_set_last[SET_COUNT + 1] = { -1, -1, -1, -1, -1, -1 };
+static int s_set_last[SET_COUNT + 1] = { -1, -1, -1, -1, -1, -1, -1 };
 
 static int s_page = PAGE_LIST;
 static int s_sel;
@@ -314,7 +314,7 @@ static void build_player_page(lv_obj_t *scr)
 
 static void build_set_page(lv_obj_t *scr)
 {
-    static const char *names[SET_COUNT] = { "倍速", "音量", "亮度", "模式", "睡眠" };
+    static const char *names[SET_COUNT] = { "倍速", "音量", "亮度", "模式", "睡眠", "息屏" };
 
     s_set_page = lv_obj_create(scr);
     style_page(s_set_page);
@@ -588,6 +588,10 @@ static void refresh_set(void)
         lv_label_set_text(s_set_values[SET_SLEEP], buf);
         s_set_last[SET_SLEEP] = settings_sleep_min();
     }
+    if ((int)settings_autodim() != s_set_last[SET_AUTODIM]) {
+        lv_label_set_text(s_set_values[SET_AUTODIM], settings_autodim() ? "开" : "关");
+        s_set_last[SET_AUTODIM] = settings_autodim() ? 1 : 0;
+    }
 }
 
 static void show_page(int page)
@@ -749,7 +753,7 @@ void player_ui_confirm(void)
             const uint8_t next = (uint8_t)((settings_play_mode() + 1) % 3);
             settings_set_play_mode(next);
             player_set_mode(next);
-        } else {
+        } else if (s_set_sel == SET_SLEEP) {
             const int cur = settings_sleep_min();
             int idx = 0;
             for (int i = 0; i < (int)(sizeof(SLEEPS) / sizeof(SLEEPS[0])); i++) {
@@ -758,6 +762,8 @@ void player_ui_confirm(void)
                 }
             }
             settings_set_sleep_min(SLEEPS[(idx + 1) % (sizeof(SLEEPS) / sizeof(SLEEPS[0]))]);
+        } else {
+            settings_set_autodim(!settings_autodim());
         }
         refresh_set();
     } else if (player_count() > 0) {

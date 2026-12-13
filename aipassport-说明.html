@@ -279,7 +279,7 @@
       </div>
       <div class="card">
         <h4>设置页</h4>
-        <p>五行：倍速、音量、亮度、播放模式（顺序 / 单曲 / 随机）、睡眠定时（关 / 15 / 30 / 60 分）。上下选行，确定键在预设档位里循环切换，改完立刻生效并写入 NVS，掉电不丢。</p>
+        <p>六行：倍速、音量、亮度、播放模式（顺序 / 单曲 / 随机）、睡眠定时（关 / 15 / 30 / 60 分）、自动息屏（开 / 关）。上下选行，确定键在预设档位里循环切换，改完立刻生效并写入 NVS，掉电不丢。息屏关掉后，无操作多久背光都保持点亮（睡眠定时仍然独立生效）。</p>
       </div>
       <div class="card">
         <h4>配色</h4>
@@ -328,6 +328,15 @@ python tools/pack_music.py
 <span class="c"># 2. 只烧曲库分区，不动固件（0x210000 = assets 分区起点）</span>
 python -m esptool --chip esp32c3 -p COM3 -b 921600 write_flash 0x210000 assets/music.bin</pre>
     <p>脚本会打印每首的时长和体积，超分区会直接报错并提示“减歌或降码率”。没素材时加 <code>--demo</code> 生成三首测试音（和弦 / 扫频 / 节拍），没扬声器也能用示波器验通路。</p>
+
+    <h3>按口味补歌：fetch_music.py</h3>
+    <p>不想自己找素材时，用 <code>tools/fetch_music.py</code> 按收藏口味去免费授权曲库抓歌。默认源是维基共享资源（免 Key、国内可直连，许可全是公共领域或 CC），另两个源是 Internet Archive 的 netlabels 馆藏和 Jamendo（需要免费 client_id）。NC / ND 许可一律跳过，下载记录追加到 <code>music/credits.txt</code>——CC BY / BY-SA 要求署名，这个文件别删。</p>
+    <pre><span class="c"># 只看候选，不下载</span>
+python tools/fetch_music.py --dry-run --tags piano
+
+<span class="c"># 按收藏歌名推口味（中文词会映射成英文标签），抓 3 首</span>
+python tools/fetch_music.py --favorites "雨的印记,月光"</pre>
+    <p>设备开机日志里会把收藏清单打出来（<code>收藏[3] 歌名</code>），直接整段粘给 <code>--favorites</code> 就行。抓完照样 <code>pack_music.py</code> 打包再烧。</p>
 
     <div class="note">
       <b>容量账</b><br>
@@ -442,7 +451,7 @@ npx lv_font_conv --font C:\Windows\Fonts\simhei.ttf <span class="k">\</span>
     </ul>
 
     <h3>设置存储</h3>
-    <p>NVS 一个命名空间，键固定：<code>vol</code>（10–100）、<code>bl</code>（30–100）、<code>speed</code>（50–200）、<code>mode</code>（0/1/2）、<code>sleep</code>（0/15/30/60）、<code>fav</code>（32 位收藏掩码）、<code>last</code> 与 <code>pos</code>（断点）。读不到或越界就退回默认 70 % / 80 % / 1.0x / 顺序，且收藏按位存，12 首只占 2 字节——设置损坏不该影响开机。</p>
+    <p>NVS 一个命名空间，键固定：<code>vol</code>（10–100）、<code>bl</code>（30–100）、<code>speed</code>（50–200）、<code>mode</code>（0/1/2）、<code>sleep</code>（0/15/30/60）、<code>dim</code>（0/1 自动息屏）、<code>fav</code>（32 位收藏掩码）、<code>last</code> 与 <code>pos</code>（断点）。读不到或越界就退回默认 70 % / 80 % / 1.0x / 顺序 / 息屏开，且收藏按位存，12 首只占 2 字节——设置损坏不该影响开机。</p>
   </section>
 
   <!-- ===================================================================== -->
@@ -540,6 +549,7 @@ components/
 music/              源音频（mp3 等，不参与构建）
 assets/music.bin    打包产物，烧到 0x210000
 tools/pack_music.py 音频 → AIP1 容器
+tools/fetch_music.py 按口味抓免费授权音频
 partitions.csv      nvs / phy / factory 2MB / assets 5.94MB</pre>
   </section>
 

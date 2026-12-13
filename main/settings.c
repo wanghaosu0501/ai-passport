@@ -15,6 +15,7 @@ static const char *TAG = "settings";
 #define DEF_SPEED 100
 #define DEF_MODE  0
 #define DEF_SLEEP 0
+#define DEF_AUTODIM 1
 #define FAV_MASK_MAX 32   // 32 首以上不记录收藏（当前曲库 12 首，留足余量）
 
 static nvs_handle_t s_h;
@@ -24,6 +25,7 @@ static uint8_t s_bl = DEF_BL;
 static uint16_t s_speed = DEF_SPEED;
 static uint8_t s_mode = DEF_MODE;
 static uint8_t s_sleep = DEF_SLEEP;
+static bool s_autodim = DEF_AUTODIM;
 static uint32_t s_fav;
 static int s_last = -1;
 static uint32_t s_last_pos;
@@ -57,6 +59,7 @@ void settings_init(void)
     uint16_t sp = 0;
     uint8_t md = 0;
     uint8_t sl = 0;
+    uint8_t dim = DEF_AUTODIM;
     uint32_t fav = 0;
     uint16_t last = 0;
     uint32_t pos = 0;
@@ -77,6 +80,9 @@ void settings_init(void)
         (sl == 0 || sl == 15 || sl == 30 || sl == 60)) {
         s_sleep = sl;
     }
+    if (nvs_get_u8(s_h, "dim", &dim) == ESP_OK && dim <= 1) {
+        s_autodim = dim != 0;
+    }
     if (nvs_get_u32(s_h, "fav", &fav) == ESP_OK) {
         s_fav = fav;
     }
@@ -87,10 +93,10 @@ void settings_init(void)
             s_last_pos = pos;
         }
     }
-    ESP_LOGI(TAG, "设置：音量 %u%% / 亮度 %u%% / 倍速 %u.%02ux / 模式 %u / 睡眠 %u 分 / 收藏 0x%lx",
+    ESP_LOGI(TAG, "设置：音量 %u%% / 亮度 %u%% / 倍速 %u.%02ux / 模式 %u / 睡眠 %u 分 / 息屏 %s / 收藏 0x%lx",
              (unsigned)s_vol, (unsigned)s_bl, (unsigned)(s_speed / 100),
              (unsigned)(s_speed % 100), (unsigned)s_mode, (unsigned)s_sleep,
-             (unsigned long)s_fav);
+             s_autodim ? "开" : "关", (unsigned long)s_fav);
 }
 
 uint8_t settings_volume(void)
@@ -174,6 +180,20 @@ void settings_set_sleep_min(uint8_t minutes)
     s_sleep = (minutes == 15 || minutes == 30 || minutes == 60) ? minutes : 0;
     if (s_ready) {
         nvs_set_u8(s_h, "sleep", s_sleep);
+        commit();
+    }
+}
+
+bool settings_autodim(void)
+{
+    return s_autodim;
+}
+
+void settings_set_autodim(bool on)
+{
+    s_autodim = on;
+    if (s_ready) {
+        nvs_set_u8(s_h, "dim", on ? 1 : 0);
         commit();
     }
 }

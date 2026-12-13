@@ -25,6 +25,10 @@ void     settings_set_play_mode(uint8_t mode);
 uint8_t  settings_sleep_min(void);
 void     settings_set_sleep_min(uint8_t minutes);
 
+// 自动息屏：无操作 30 秒关背光（默认开）
+bool     settings_autodim(void);
+void     settings_set_autodim(bool on);
+
 // 收藏：曲目下标 0..31，存成一个 32 位掩码
 bool     settings_fav(int index);
 void     settings_set_fav(int index, bool on);
