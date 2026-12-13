@@ -29,9 +29,14 @@ const char *player_name(int i);
 uint32_t  player_dur_ms(int i);
 
 esp_err_t player_play(int i);   // 从头播第 i 首；正在播则切过去
+esp_err_t player_play_from(int i, uint32_t pos_ms);   // 从第 i 首的 pos 处接着播（断点续播）
 void player_toggle(void);       // 暂停 / 继续
 void player_next(void);
 void player_prev(void);
+void player_seek_ms(uint32_t pos_ms);   // 跳转当前曲目（超界自动夹到首尾）
+
+// 一曲播完的行为：0 = 顺序循环，1 = 单曲循环，2 = 随机（不连续重复同一首）
+void player_set_mode(uint8_t mode);
 void player_stop(void);
 void player_set_volume(uint8_t percent);   // 0..100，立即生效
 void player_set_speed(float speed);        // 0.5..2.0，变速不变调，立即生效

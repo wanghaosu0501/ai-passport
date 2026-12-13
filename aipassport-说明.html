@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Passport 随身听 · 说明文档</title>
+<style>
+  :root{
+    --ink:#11151c;
+    --ink-2:#2b3442;
+    --dim:#67717f;
+    --line:#e6e9ee;
+    --line-2:#f1f3f6;
+    --bg:#ffffff;
+    --soft:#f7f8fa;
+    --amber:#b97600;
+    --amber-bg:#fff6e6;
+    --violet:#5b46d6;
+    --violet-bg:#f2efff;
+    --green:#137a4a;
+    --green-bg:#eafaf1;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--ink);
+    font-family:"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+    font-size:15px;
+    line-height:1.75;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:900px;margin:0 auto;padding:56px 28px 96px}
+
+  /* ---------- 封面 ---------- */
+  .eyebrow{
+    display:inline-flex;align-items:center;gap:8px;
+    font-size:12px;letter-spacing:.14em;text-transform:uppercase;
+    color:var(--amber);font-weight:600;
+  }
+  .eyebrow::before{content:"";width:22px;height:2px;background:var(--amber);display:block}
+  h1{
+    font-size:40px;line-height:1.2;letter-spacing:-.02em;
+    margin:14px 0 10px;font-weight:700;
+  }
+  h1 small{display:block;font-size:17px;font-weight:400;color:var(--dim);letter-spacing:0;margin-top:10px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin:22px 0 0}
+  .chip{
+    font-size:12.5px;color:var(--ink-2);background:var(--soft);
+    border:1px solid var(--line);border-radius:999px;padding:4px 12px;
+    font-variant-numeric:tabular-nums;
+  }
+  .kpis{
+    display:grid;grid-template-columns:repeat(4,1fr);gap:0;
+    margin:34px 0 0;border:1px solid var(--line);border-radius:14px;overflow:hidden;
+  }
+  .kpi{padding:18px 20px;border-right:1px solid var(--line)}
+  .kpi:last-child{border-right:0}
+  .kpi b{display:block;font-size:26px;line-height:1.2;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+  .kpi span{display:block;font-size:12.5px;color:var(--dim);margin-top:2px}
+
+  /* ---------- 章节 ---------- */
+  section{margin-top:60px;scroll-margin-top:24px}
+  h2{
+    font-size:23px;letter-spacing:-.01em;margin:0 0 6px;font-weight:700;
+    display:flex;align-items:baseline;gap:12px;
+  }
+  h2 .num{
+    font-size:12px;font-weight:600;color:var(--amber);
+    border:1px solid var(--amber);border-radius:6px;
+    padding:1px 7px;transform:translateY(-3px);letter-spacing:.04em;
+    font-variant-numeric:tabular-nums;
+  }
+  .lead{color:var(--dim);margin:0 0 22px}
+  h3{font-size:16px;margin:30px 0 10px;font-weight:650;letter-spacing:.01em}
+  p{margin:12px 0}
+  strong{font-weight:650}
+  code{
+    font-family:"Cascadia Mono","JetBrains Mono",Consolas,"Courier New",monospace;
+    font-size:.88em;background:var(--soft);border:1px solid var(--line);
+    border-radius:5px;padding:1px 5px;white-space:nowrap;
+  }
+  pre{
+    background:#12161d;color:#e7ecf3;border-radius:12px;
+    padding:18px 20px;overflow:auto;margin:16px 0;
+    font-family:"Cascadia Mono",Consolas,"Courier New",monospace;
+    font-size:12.8px;line-height:1.7;
+  }
+  pre .c{color:#8b98a9}
+  pre .k{color:#ffcc66}
+  a{color:var(--violet);text-decoration:none;border-bottom:1px solid #d9d3ff}
+  a:hover{border-bottom-color:var(--violet)}
+
+  /* ---------- 表格 ---------- */
+  table{width:100%;border-collapse:collapse;margin:16px 0;font-size:14px}
+  th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{font-size:12.5px;color:var(--dim);font-weight:600;letter-spacing:.04em;
+     background:var(--soft);border-bottom:1px solid var(--line)}
+  tr:last-child td{border-bottom:0}
+  td.num,th.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+  .tbl{border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  .tbl table{margin:0}
+  .tbl th{background:var(--soft)}
+
+  /* ---------- 卡片 ---------- */
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .card{
+    border:1px solid var(--line);border-radius:12px;padding:18px 20px;background:#fff;
+  }
+  .card h4{margin:0 0 6px;font-size:14.5px;font-weight:650}
+  .card p{margin:0;color:var(--dim);font-size:13.5px;line-height:1.7}
+  .card .tag{
+    display:inline-block;font-size:11.5px;letter-spacing:.06em;
+    color:var(--amber);background:var(--amber-bg);border-radius:4px;
+    padding:1px 6px;margin-bottom:8px;font-weight:600;
+  }
+
+  .note{
+    border-left:3px solid var(--amber);background:var(--amber-bg);
+    border-radius:0 10px 10px 0;padding:14px 18px;margin:18px 0;font-size:14px;
+  }
+  .note b{color:var(--amber)}
+  .ok{
+    border-left:3px solid var(--green);background:var(--green-bg);
+    border-radius:0 10px 10px 0;padding:14px 18px;margin:18px 0;font-size:14px;
+  }
+  .ok b{color:var(--green)}
+
+  /* ---------- 分层图 ---------- */
+  .stack{display:flex;flex-direction:column;gap:10px;margin:20px 0}
+  .layer{
+    display:grid;grid-template-columns:112px 1fr;align-items:center;gap:18px;
+    border:1px solid var(--line);border-radius:12px;padding:14px 18px;
+  }
+  .layer .name{font-weight:650;font-size:14px}
+  .layer .name em{display:block;font-style:normal;font-size:11.5px;color:var(--dim);letter-spacing:.06em}
+  .layer .body{font-size:13.5px;color:var(--ink-2)}
+  .layer.l1{background:var(--violet-bg);border-color:#e2dcff}
+  .layer.l2{background:var(--amber-bg);border-color:#ffe6bd}
+  .layer.l3{background:var(--soft)}
+  .arrow{text-align:center;color:#b7c0cc;font-size:13px;line-height:1;margin:-4px 0}
+
+  /* ---------- 流程 ---------- */
+  .flow{display:flex;flex-wrap:wrap;align-items:stretch;gap:8px;margin:18px 0}
+  .step{
+    flex:1 1 0;min-width:118px;border:1px solid var(--line);border-radius:10px;
+    padding:12px 14px;background:#fff;
+  }
+  .step b{display:block;font-size:13px;font-weight:650}
+  .step span{display:block;font-size:12px;color:var(--dim);margin-top:3px;line-height:1.55}
+  .step i{font-style:normal;font-size:10.5px;color:var(--amber);letter-spacing:.1em;display:block;margin-bottom:4px}
+
+  ul.clean{margin:12px 0;padding-left:20px}
+  ul.clean li{margin:7px 0;color:var(--ink-2)}
+  ul.clean li b{color:var(--ink)}
+
+  .footer{margin-top:64px;padding-top:20px;border-top:1px solid var(--line);color:var(--dim);font-size:12.5px}
+
+  @media (max-width:720px){
+    .wrap{padding:40px 20px 72px}
+    h1{font-size:30px}
+    .kpis{grid-template-columns:1fr 1fr}
+    .kpi:nth-child(2){border-right:0}
+    .kpi:nth-child(1),.kpi:nth-child(2){border-bottom:1px solid var(--line)}
+    .grid2{grid-template-columns:1fr}
+    .layer{grid-template-columns:1fr;gap:6px}
+  }
+  @media print{
+    body{font-size:11.5pt}
+    .wrap{max-width:none;padding:0}
+    section{page-break-inside:avoid}
+    pre{background:#f4f6f8;color:#12161d;border:1px solid var(--line)}
+    pre .c{color:#67717f}
+    a{color:var(--ink)}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="eyebrow">Firmware Note · 2026</div>
+  <h1>AI Passport 随身听
+    <small>在 FoloToy AI Passport 卡片上自研的离线音乐播放器：换掉官方 demo 菜单，从曲库格式、解码播放到界面全部自己实现。</small>
+  </h1>
+
+  <div class="chips">
+    <span class="chip">ESP32-C3</span>
+    <span class="chip">8 MB Flash · 无 PSRAM</span>
+    <span class="chip">ESP-IDF v5.5.3</span>
+    <span class="chip">ST7789P3 240×320</span>
+    <span class="chip">ES8311 + I2S</span>
+    <span class="chip">LVGL 9</span>
+  </div>
+
+  <div class="kpis">
+    <div class="kpi"><b>12</b><span>首离线曲目</span></div>
+    <div class="kpi"><b>44</b><span>分钟总时长</span></div>
+    <div class="kpi"><b>18</b><span>kbps · Opus 48 kHz 单声道</span></div>
+    <div class="kpi"><b>5.7</b><span>MB 曲库镜像（分区 5.94 MB）</span></div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <section id="what">
+    <h2><span class="num">01</span>这是什么</h2>
+    <p class="lead">一句话：把这台 AI 语音卡片，改造成一台不联网、开机就能放的随身听。</p>
+
+    <p>硬件本身是 <strong>FoloToy AI Passport</strong>——ESP32-C3、8 MB Flash、无 PSRAM，正面一块 240×320 的 ST7789P3 小屏，一颗 ES8311 音频 codec 推扬声器，一颗 CW2017 电量计，三个按键共用一个 ADC 引脚靠分压区分。</p>
+
+    <p>官方固件是一套 demo 菜单，逐个页面演示 Wi-Fi、蓝牙、录音、低功耗等能力。本项目<strong>不用那套界面</strong>：删掉演示外壳，重做成一款完整的产品形态——启动直接进曲库，三键操作，插上电就能听。Wi-Fi 与蓝牙在配置里整体关闭，不配网、不联网，Flash 和内存都省下来给音频与字库。</p>
+
+    <div class="grid2">
+      <div class="card">
+        <span class="tag">保留</span>
+        <h4>BSP 板级驱动</h4>
+        <p>显示、I2S/ES8311、电量计、按键、LVGL 移植这些与产品无关的板级逻辑继续复用，稳定且已验证，不值得重写。</p>
+      </div>
+      <div class="card">
+        <span class="tag">自研</span>
+        <h4>界面 + 曲库 + 播放器</h4>
+        <p>三页界面、AIP1 曲库容器、Opus 解码任务、变速不变调、掉电保存设置，全部新写。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <section id="hardware">
+    <h2><span class="num">02</span>硬件一览</h2>
+    <p class="lead">全部取自 <code>components/bsp/include/bsp_pins.h</code>——换板只改这一个文件。</p>
+
+    <div class="tbl">
+      <table>
+        <thead><tr><th style="width:132px">部件</th><th>型号 / 参数</th><th style="width:190px">接口与引脚</th></tr></thead>
+        <tbody>
+          <tr><td>主控</td><td>ESP32-C3，单核 RISC-V 160 MHz，400 KB SRAM，8 MB Flash，无 PSRAM</td><td class="num">—</td></tr>
+          <tr><td>屏幕</td><td>ST7789P3 240×320，4 线 SPI，出厂需反色</td><td class="num">SPI2 · MOSI 9 / SCLK 8 / CS 1 / DC 20</td></tr>
+          <tr><td>背光</td><td>LEDC PWM 调光，5 kHz / 10 bit</td><td class="num">GPIO 21</td></tr>
+          <tr><td>音频</td><td>ES8311 codec + 板载扬声器，I2S 全双工</td><td class="num">MCLK 6 / BCLK 5 / WS 3 / DOUT 2 / DIN 4</td></tr>
+          <tr><td>电量计</td><td>CW2017，500 mAh 电池</td><td class="num">I2C0 · SDA 10 / SCL 7 · 0x63</td></tr>
+          <tr><td>按键</td><td>三键共用一个 ADC 脚，靠 0 Ω / 1 kΩ / 2.2 kΩ 分压区分“上 / 下 / 确定”</td><td class="num">GPIO 0（ADC1_CH0）</td></tr>
+          <tr><td>控制台</td><td>USB-Serial-JTAG（UART0 的 TX 与背光脚冲突，不能用）</td><td class="num">GPIO 18 / 19</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="note">
+      <b>按键为什么不用内部上拉</b><br>
+      内部上拉约 45 kΩ 且精度差，会把三档电压全挤进 0–154 mV 并随温度漂移重叠。板上是外部 10 kΩ 上拉，三档落在 0 / 300 / 595 mV 左右，窗口边界取相邻档中点。长按判定也从组件默认的 1500 ms 收紧到 <strong>500 ms</strong>，三键小设备上 1.5 秒太迟钝。
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <section id="ui">
+    <h2><span class="num">03</span>按键与三个页面</h2>
+    <p class="lead">没有触摸，全部操作靠三键；长按统一是“返回 / 进入更深的层级”。</p>
+
+    <div class="tbl">
+      <table>
+        <thead><tr><th style="width:118px">按键</th><th>列表页</th><th>播放页</th><th>设置页</th></tr></thead>
+        <tbody>
+          <tr><td><strong>上 / 下</strong>（单击）</td><td>移动选中项</td><td>上一首 / 下一首</td><td>切换设置项</td></tr>
+          <tr><td><strong>上 / 下</strong>（长按 0.5 s）</td><td>收藏 / 取消收藏</td><td>快退 / 快进 10 秒</td><td>无</td></tr>
+          <tr><td><strong>确定</strong>（单击）</td><td>播放选中曲目（有断点则续播）</td><td>暂停 / 继续</td><td>把当前项切到下一个数值</td></tr>
+          <tr><td><strong>确定</strong>（长按 0.5 s）</td><td>进入设置页</td><td>返回列表页</td><td>返回列表页</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="grid2" style="margin-top:18px">
+      <div class="card">
+        <h4>列表页</h4>
+        <p>“随身听”标题 + 右上角电量 + 曲目数 + 当前倍速。<br>
+        一屏 5 行卡片：序号、歌名（超长显示省略号）、时长；选中行高亮卡片底色并点亮左侧琥珀色竖条，正在播放的那首文字变琥珀色，收藏过的曲目在序号后带一个紫色小圆点。窗口随选中项自动滚动，开机直接定位到上次听到的那首。</p>
+      </div>
+      <div class="card">
+        <h4>播放页</h4>
+        <p>“正在播放” + 第几首 / 共几首。<br>
+        封面区没有图片资源，用<strong>按曲目生成的双色渐变</strong>（色相由曲目下标推出，切歌就换一套）+ 两个半透明叠圆 + 中央音符撑起层次，收藏时右上角多一个白点；下面是歌名、进度条、当前时间 / 总时长，以及“播放中 / 已暂停 / 未播放 + 倍速”状态行。切页时有 160 ms 上滑淡入。</p>
+      </div>
+      <div class="card">
+        <h4>设置页</h4>
+        <p>五行：倍速、音量、亮度、播放模式（顺序 / 单曲 / 随机）、睡眠定时（关 / 15 / 30 / 60 分）。上下选行，确定键在预设档位里循环切换，改完立刻生效并写入 NVS，掉电不丢。</p>
+      </div>
+      <div class="card">
+        <h4>配色</h4>
+        <p>深色底 <code>#0B0E13</code>，卡片 <code>#161D27</code>，主色琥珀 <code>#FFB020</code>，辅色 <code>#7B5CFF</code>。<br>
+        小屏 + 深色背景在弱光下不刺眼，琥珀色在屏幕上的辨识度也明显高于纯白文字。</p>
+      </div>
+    </div>
+
+    <div class="ok">
+      <b>刷新的关键约定</b><br>
+      控件在开机时一次建好，之后按键只改文本与样式。刷新由 200 ms 的 LVGL 定时器驱动，而且<strong>值没变就一个 label 都不写</strong>——否则每秒 5 次全量重绘会把播放任务的 CPU 抢走，I2S 立刻断音。
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <section id="music">
+    <h2><span class="num">04</span>曲库：内容与制作</h2>
+    <p class="lead">曲库不挂文件系统：6 MB 的 assets 分区里躺着一个自己定义的容器，mmap 只读映射后直接按帧取数据，零拷贝、零解析开销。</p>
+
+    <h3>当前 12 首</h3>
+    <div class="tbl">
+      <table>
+        <thead><tr><th class="num" style="width:44px">#</th><th>歌名（来自 ID3 标签）</th><th class="num" style="width:80px">时长</th><th class="num" style="width:80px">大小</th></tr></thead>
+        <tbody>
+          <tr><td class="num">1</td><td>三生三世</td><td class="num">0:47</td><td class="num">104 KB</td></tr>
+          <tr><td class="num">2</td><td>他不懂</td><td class="num">4:11</td><td class="num">552 KB</td></tr>
+          <tr><td class="num">3</td><td>苟活之重生 (校园合唱版)</td><td class="num">3:24</td><td class="num">450 KB</td></tr>
+          <tr><td class="num">4</td><td>苟活之重生 (爱国版)</td><td class="num">3:22</td><td class="num">444 KB</td></tr>
+          <tr><td class="num">5</td><td>就是哪吒 (未LIVE开往1982巡回演唱会北京站)</td><td class="num">3:21</td><td class="num">442 KB</td></tr>
+          <tr><td class="num">6</td><td>明天过后</td><td class="num">3:58</td><td class="num">524 KB</td></tr>
+          <tr><td class="num">7</td><td>星星 (Live)</td><td class="num">4:32</td><td class="num">599 KB</td></tr>
+          <tr><td class="num">8</td><td>月亮之上 (2021时光音乐会第3期现场)</td><td class="num">3:42</td><td class="num">488 KB</td></tr>
+          <tr><td class="num">9</td><td>泡沫 (2023时光音乐会老友记现场)</td><td class="num">4:23</td><td class="num">577 KB</td></tr>
+          <tr><td class="num">10</td><td>自己 (Live)-原唱:许钧</td><td class="num">5:01</td><td class="num">663 KB</td></tr>
+          <tr><td class="num">11</td><td>最美的太阳</td><td class="num">4:17</td><td class="num">564 KB</td></tr>
+          <tr><td class="num">12</td><td>雪龙吟</td><td class="num">3:27</td><td class="num">456 KB</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>换歌只要两条命令</h3>
+    <p>把音频丢进 <code>music/</code>（mp3 / wav / flac / ogg / m4a 都行），先打包再烧分区：</p>
+    <pre><span class="c"># 1. 打包：重采样到 48 kHz 单声道 → 逐曲归一化 → Opus CBR 编码 → assets/music.bin</span>
+python tools/pack_music.py
+
+<span class="c"># 2. 只烧曲库分区，不动固件（0x210000 = assets 分区起点）</span>
+python -m esptool --chip esp32c3 -p COM3 -b 921600 write_flash 0x210000 assets/music.bin</pre>
+    <p>脚本会打印每首的时长和体积，超分区会直接报错并提示“减歌或降码率”。没素材时加 <code>--demo</code> 生成三首测试音（和弦 / 扫频 / 节拍），没扬声器也能用示波器验通路。</p>
+
+    <div class="note">
+      <b>容量账</b><br>
+      默认码率 28 kbps；当前这版用的是 18 kbps（45 B / 20 ms 帧），所以 12 首 44 分钟只占 5.73 MB。assets 分区 5.94 MB，余量约 4%。<br>
+      想多放歌就降码率或换成 LC3 曲库——固件按曲库头里的 <code>codec</code> 字段自动选解码器，两种容器都能放。
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <section id="arch">
+    <h2><span class="num">05</span>固件结构</h2>
+    <p class="lead">三层：板级、播放器、应用。音视频这类重活只允许出现在自己的任务里，按键回调和 LVGL 定时器里只改标志位。</p>
+
+    <div class="stack">
+      <div class="layer l1">
+        <div class="name">main<em>应用层</em></div>
+        <div class="body"><code>main.c</code> 启动编排与按键分发 · <code>player_ui.c</code> 三页界面 · <code>settings.c</code> 掉电保存 · <code>ui_font_cjk*.c</code> 中文字库</div>
+      </div>
+      <div class="arrow">↓</div>
+      <div class="layer l2">
+        <div class="name">player<em>播放组件</em></div>
+        <div class="body">曲库 mmap 与头解析（<code>music_assets.c</code>）· 播放任务、Opus/LC3 解码、OLA 变速（<code>player.c</code>）</div>
+      </div>
+      <div class="arrow">↓</div>
+      <div class="layer l3">
+        <div class="name">bsp<em>板级驱动</em></div>
+        <div class="body">display / LVGL 移植 · audio(I2S + ES8311) · battery(CW2017) · button(ADC 三键) · i2c · pins</div>
+      </div>
+    </div>
+
+    <h3>开机顺序</h3>
+    <p>读设置 → 初始化 I2C → 点亮屏幕 → 起 LVGL 任务 → 挂载曲库并起播放任务 → 建界面 → 开背光 → 起电量计 → 起按键。</p>
+    <ul class="clean">
+      <li><b>设置最先读：</b>音量、亮度、倍速都是掉电保存的，后面对硬件的初始化要按这些值走。</li>
+      <li><b>播放器先于界面：</b>界面创建时就要知道曲目数量，才能正确建列表。</li>
+      <li><b>背光最后开：</b>界面建好后再开背光，避免上电瞬间白屏闪一下。</li>
+      <li><b>任何一环失败都降级不重来：</b>I2C 挂了电池显示 <code>--</code>，播放器挂了显示“曲库为空”，按键挂了只能看不能按——但系统仍然起得来。</li>
+    </ul>
+
+    <h3>Flash 布局</h3>
+    <div class="tbl">
+      <table>
+        <thead><tr><th>分区</th><th>类型</th><th class="num" style="width:110px">偏移</th><th class="num" style="width:110px">大小</th><th>用途</th></tr></thead>
+        <tbody>
+          <tr><td><code>nvs</code></td><td>data/nvs</td><td class="num">0x9000</td><td class="num">24 KB</td><td>音量 / 亮度 / 倍速</td></tr>
+          <tr><td><code>phy_init</code></td><td>data/phy</td><td class="num">0xF000</td><td class="num">4 KB</td><td>RF 校准数据</td></tr>
+          <tr><td><code>factory</code></td><td>app</td><td class="num">0x10000</td><td class="num">2 MB</td><td>固件（含中文字库）</td></tr>
+          <tr><td><code>assets</code></td><td>data/spiffs</td><td class="num">0x210000</td><td class="num">5.94 MB</td><td>AIP1 曲库容器（只读 mmap）</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>两个分区刚好铺满 8 MB。曲库分区只借用 SPIFFS 的子类型名占位，里面并没有文件系统——是自定的扁平容器。</p>
+  </section>
+
+  <!-- ===================================================================== -->
+  <section id="tech">
+    <h2><span class="num">06</span>四个关键实现</h2>
+
+    <h3>1 · AIP1 曲库容器</h3>
+    <p>固定帧长的裸帧拼接，设备端不做任何解析和查找：算一下偏移就能直接拿到某一帧的指针，喂给解码器。</p>
+    <div class="tbl">
+      <table>
+        <thead><tr><th style="width:150px">区段</th><th class="num" style="width:90px">长度</th><th>字段</th></tr></thead>
+        <tbody>
+          <tr><td>header</td><td class="num">16 B</td><td><code>"AIP1"</code> · version u16 · count u16 · sample_rate u16 · frame_bytes u16 · frame_ms u16 · codec u16（0=LC3，1=Opus）</td></tr>
+          <tr><td>track × count</td><td class="num">72 B / 首</td><td>name[64]（UTF-8，截断不切碎多字节）· offset u32（相对分区起点）· frames u32</td></tr>
+          <tr><td>payload</td><td class="num">—</td><td>各曲音频帧首尾相接，帧长固定等于 frame_bytes；时长 = frames × frame_ms</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>PC 端用 libopus 直接编 CBR 浮点帧（借 pyogg 自带的 <code>opus.dll</code>，不自己编译），并用 <code>resample_poly</code> 做抗混叠重采样、逐曲归一化到 0.9 峰值——直接 clip 会在素材偏响时硬削波。</p>
+
+    <h3>2 · 播放任务：只在一个任务里碰音频</h3>
+    <div class="flow">
+      <div class="step"><i>STEP 1</i><b>取帧</b><span>按 track + frame 索引算出 mmap 里的地址</span></div>
+      <div class="step"><i>STEP 2</i><b>解码</b><span>esp_audio_codec 解出 20 ms / 960 样本 PCM</span></div>
+      <div class="step"><i>STEP 3</i><b>变速</b><span>OLA 重叠相加，改时长不改音高</span></div>
+      <div class="step"><i>STEP 4</i><b>写 I2S</b><span>阻塞写一块 960 样本，天然跟随时钟</span></div>
+    </div>
+    <ul class="clean">
+      <li><b>优先级 5，高于 LVGL 的 4，栈 16 KB。</b>I2S DMA 只有几十毫秒的余量，被重绘抢占就是断音；Opus 解码内部缓冲大，8 KB 栈实测直接栈保护异常。</li>
+      <li><b>对外接口只改标志位。</b>切歌、暂停、倍速都由按键回调写状态，播放任务下一轮自己读到，不加锁等待，回调永不阻塞。</li>
+      <li><b>音频链路懒打开。</b>第一次真正播放时才初始化 I2S + ES8311，避免上电爆音；停播超过 3 秒挂起链路——功放常开纯属白耗电，再短则频繁开关本身带静态噪声。</li>
+      <li><b>一曲放完按播放模式走：</b>顺序循环 → 下一首（最后一首回第一首）、单曲循环 → 原地重来、随机 → 跳到另一首且不连续重复；解码失败补静音而不是停表，保证时钟不断。</li>
+    </ul>
+
+    <h3>3 · 倍速不变调（OLA）</h3>
+    <p>每个分析窗 960 样本（20 ms @ 48 kHz），输出 480 样本，窗与窗 50% 重叠，上升窗与下降窗互补（<em>w</em> + (1−<em>w</em>) = 1），相加后音量恒定、没有嗡嗡声。</p>
+    <p>每输出 480 个样本，输入指针前进 <code>480 × 倍速</code> 个样本：倍速 2.0 输入走得快、同一首歌更快放完，但每秒仍然输出 48 k 个样本，所以音高不变。步进带小数余量累积，避免非整数倍速下节奏被慢慢拉偏。每 10 ms 只做 480 次乘加加一次 2 KB 移动，这是 ESP32-C3 上最省的方案，实测解码实时率远高于 1x。</p>
+    <p>切歌或改倍速会清掉重叠量——旧窗的相位与新速度叠加就是一声爆音。</p>
+
+    <h3>4 · 中文字库：两套，按用途拆开</h3>
+    <ul class="clean">
+      <li><code>ui_font_cjk16</code>：SimHei 16 px、4 bpp，字符集是 <b>GB2312 一级（3755 字）全覆盖</b>，用于所有动态文本（歌名）。</li>
+      <li><code>ui_font_cjk24</code>：只收界面固定用到的几十个字形，体积很小，用于页面标题。</li>
+      <li>LVGL 自带的思源 16 px 只有 1442 字形，常用字会缺，所以关掉不用。</li>
+      <li>歌名里的日文异体字先归一（桜→樱、髙→高、﨑→崎…），否则出厂字库里没有字形，会显示成方块。</li>
+    </ul>
+    <pre><span class="c"># 重新生成 24 px 字库（16 px 同理，改 --size 与字符集）</span>
+npx lv_font_conv --font C:\Windows\Fonts\simhei.ttf <span class="k">\</span>
+  --range 0x20-0x7F --symbols <span class="k">"</span>随身听正在播放设置倍速音量亮度曲目<span class="k">"</span> <span class="k">\</span>
+  --size 24 --bpp 4 --format lvgl --no-compress <span class="k">\</span>
+  --lv-include lvgl.h --lv-font-name ui_font_cjk24 -o main/ui_font_cjk24.c</pre>
+    <p>UTF-8 编码对、编译也过，都不代表屏幕上一定有字。<code>tools/check_glyphs.py</code> 会静态扫一遍界面里用到的字，确认都在字库覆盖范围内，是 <code>./tools/validate.sh --static</code> 的一部分。</p>
+
+    <h3>5 · 断点、睡眠与息屏</h3>
+    <p>三件“关机前该有人替你记住”的事，全部落在主循环的 1 秒 tick 里，不占播放任务：</p>
+    <ul class="clean">
+      <li><b>断点：</b>切歌、暂停瞬间、以及播放中每 2 分钟，把「曲目下标 + 位置」写进 NVS；开机后列表定位到那首，第一次按 OK 从断点继续，而不是回到 0:00。写盘有意做去重和限频，NVS 不会被写穿。</li>
+      <li><b>睡眠定时：</b>按<strong>实际播放时长</strong>累计（暂停就清零），到点先存断点、再停播、回列表、关背光。</li>
+      <li><b>自动息屏：</b>无操作 30 秒关背光，播放照旧；下一次按键只负责点亮，这一次按键事件被丢掉，不会顺手切歌或暂停。</li>
+    </ul>
+
+    <h3>设置存储</h3>
+    <p>NVS 一个命名空间，键固定：<code>vol</code>（10–100）、<code>bl</code>（30–100）、<code>speed</code>（50–200）、<code>mode</code>（0/1/2）、<code>sleep</code>（0/15/30/60）、<code>fav</code>（32 位收藏掩码）、<code>last</code> 与 <code>pos</code>（断点）。读不到或越界就退回默认 70 % / 80 % / 1.0x / 顺序，且收藏按位存，12 首只占 2 字节——设置损坏不该影响开机。</p>
+  </section>
+
+  <!-- ===================================================================== -->
+  <section id="build">
+    <h2><span class="num">07</span>构建、烧录与验证</h2>
+    <p class="lead">需要 ESP-IDF 5.5.3。本机工具链装在 D 盘（C 盘空间不足），构建目录也放 D 盘。</p>
+
+    <pre><span class="c"># 在 ESP-IDF 5.5.3 的 PowerShell 环境里（先跑 IDF 的 export 脚本导入环境）</span>
+idf.py -B D:\esp\build-aipassport -p COM3 build
+idf.py -B D:\esp\build-aipassport -p COM3 -b 921600 flash monitor
+
+<span class="c"># 固件和曲库一起烧（曲库分区在上表 0x210000）</span>
+python -m esptool --chip esp32c3 -p COM3 -b 921600 write_flash <span class="k">\</span>
+  0x0 D:\esp\build-aipassport\bootloader\bootloader.bin <span class="k">\</span>
+  0x8000 D:\esp\build-aipassport\partition_table\partition-table.bin <span class="k">\</span>
+  0x10000 D:\esp\build-aipassport\FoloToy-AI-Passport.bin <span class="k">\</span>
+  0x210000 assets\music.bin</pre>
+
+    <p>仓库自带完整门禁：</p>
+    <ul class="clean">
+      <li><code>./tools/validate.sh --static</code> —— 仓库规范检查 + 字形覆盖检查 + 宿主机单测。</li>
+      <li><code>./tools/validate.sh --firmware</code> —— ESP-IDF 构建 + 合并镜像校验。</li>
+      <li><code>./tools/validate.sh</code> —— 完整门禁（需要已激活的 ESP-IDF 5.5.3 环境）。</li>
+    </ul>
+
+    <p>常见日志怎么看：开机应打印“播放器就绪：OPUS 20 ms / 48000 Hz / 45 B/帧，12 首”；播放中每 50 帧打印一次解码实时率，<strong>大于 1x 才说明跟得上</strong>，掉到 1 附近就是断音的前兆。</p>
+  </section>
+
+  <!-- ===================================================================== -->
+  <section id="pitfalls">
+    <h2><span class="num">08</span>踩过的坑（都已修）</h2>
+    <p class="lead">这一节是全篇最省时间的部分：现象 → 原因 → 处理。</p>
+
+    <div class="tbl">
+      <table>
+        <thead><tr><th style="width:200px">现象</th><th>根因</th><th style="width:230px">处理</th></tr></thead>
+        <tbody>
+          <tr>
+            <td>播放时“哔哔”杂音、偶尔断音</td>
+            <td>播放任务优先级不高于 LVGL；界面每秒 5 次全量重绘抢走 CPU，I2S DMA 补不上数据</td>
+            <td>播放任务优先级提到 5（LVGL 为 4）；I2S DMA 配 8×480 ≈ 80 ms；界面值不变就不写 label</td>
+          </tr>
+          <tr>
+            <td>中文显示成方框或乱码</td>
+            <td>用了没有汉字字形的字体；或用字不在字库字符集里</td>
+            <td>统一用 SimHei 子集字库（GB2312 一级全覆盖），加字形检查脚本，异体字做归一</td>
+          </tr>
+          <tr>
+            <td>找得到分区却打不开曲库</td>
+            <td>分区子类型必须按 <code>DATA_SPIFFS</code> 查找</td>
+            <td><code>esp_partition_find_first(TYPE_DATA, SUBTYPE_DATA_SPIFFS, "assets")</code></td>
+          </tr>
+          <tr>
+            <td>一开播就栈保护异常重启</td>
+            <td>Opus 解码内部缓冲远大于 LC3，8 KB 栈不够</td>
+            <td>播放任务栈改 16 KB（16384）</td>
+          </tr>
+          <tr>
+            <td>状态行出现一个方块</td>
+            <td>“·”中点字符不在常用字库字符集里</td>
+            <td>界面里改用空格分隔，或把该字符补进字库重新生成</td>
+          </tr>
+          <tr>
+            <td>界面复杂页偶尔冻屏</td>
+            <td>LVGL 内置静态内存池在圆角/蒙版绘制时耗尽，<code>lv_malloc</code> 返回 NULL 后断言死循环</td>
+            <td>改用 C 库 <code>malloc</code>（<code>CONFIG_LV_USE_CLIB_MALLOC</code>）</td>
+          </tr>
+          <tr>
+            <td>串口没有输出</td>
+            <td>UART0 默认 TX 是 GPIO21，与背光引脚冲突</td>
+            <td>控制台改走 USB-Serial-JTAG（GPIO18/19）</td>
+          </tr>
+          <tr>
+            <td>按键偶尔识别成别的键</td>
+            <td>触点短暂断开时电压扫过上方窗口，组件 10 ms 去抖兜不住</td>
+            <td>电压层加按键锁：新键需稳定 40 ms 才认按下，已锁定的键需稳定 120 ms 才改判</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <section id="tree">
+    <h2><span class="num">09</span>目录速查</h2>
+<pre>main/
+  main.c            启动编排 + 按键分发
+  player_ui.c/.h    三页界面（自研，非 demo 外壳）
+  settings.c/.h     音量 / 亮度 / 倍速，NVS 掉电保存
+  ui_font_cjk16.c   GB2312 一级字库（动态文本）
+  ui_font_cjk24.c   界面固定字（标题）
+components/
+  bsp/              板级驱动与引脚单一事实来源
+  player/           曲库 mmap、解码任务、OLA 变速
+music/              源音频（mp3 等，不参与构建）
+assets/music.bin    打包产物，烧到 0x210000
+tools/pack_music.py 音频 → AIP1 容器
+partitions.csv      nvs / phy / factory 2MB / assets 5.94MB</pre>
+  </section>
+
+  <!-- ===================================================================== -->
+  <section id="limits">
+    <h2><span class="num">10</span>已知限制</h2>
+    <ul class="clean">
+      <li><b>曲目表开机时固定。</b>换歌必须重新打包并烧曲库分区，不支持运行时插卡扫描。</li>
+      <li><b>收藏只存“哪几首”，不参与筛选。</b>列表仍是全量顺序，收藏目前只是标记 + 播放页显示，没有“只看收藏”视图。</li>
+      <li><b>屏上没有真实专辑封面。</b>封面是按曲目下标生成的渐变，不是封面图；真要上图得再加 JPEG 解码或预转 RGB565 位图，Flash 与解码开销都要重新算账。</li>
+      <li><b>断电前音量与屏幕亮度会闪回默认。</b>只在设置变更时写 NVS，若在写入过程中断电，可能退回上一次成功保存的值——不影响播放。</li>
+      <li><b>曲库余量只剩约 4%。</b>再加歌要么降码率，要么删歌。</li>
+    </ul>
+    <p>后续可做：播放进度恢复、按专辑/文件夹分组、封面位图、蓝牙耳机输出（需要重新打开 BT 并分配内存）。</p>
+  </section>
+
+  <div class="footer">
+    AI Passport 随身听 · 固件说明 · ESP32-C3 / 8 MB / ESP-IDF v5.5.3 · 硬件参数以 <code>components/bsp/include/bsp_pins.h</code> 为准。
+  </div>
+
+</div>
+</body>
+</html>

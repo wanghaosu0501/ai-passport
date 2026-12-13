@@ -1,8 +1,10 @@
 // main/player_ui.c
 // 自研随身听界面，三页：
-//   列表页：曲目列表（正在播放的曲目高亮），OK 播放，长按 OK 进设置
-//   播放页：渐变封面 + 歌名 + 进度 + 倍速状态，OK 暂停，上/下 切歌，长按 OK 返回
-//   设置页：倍速 / 音量 / 亮度，上/下 选项目，OK 切数值，长按 OK 返回
+//   列表页：曲目列表（正在播放的曲目高亮），单击 OK 播放（有断点则续播），
+//           长按上/下 收藏或取消收藏（行内紫点），长按 OK 进设置
+//   播放页：生成式渐变封面 + 歌名 + 进度 + 状态，单击 OK 暂停，单击上/下 切歌，
+//           长按上/下 快退/快进 10 秒，长按 OK 返回
+//   设置页：倍速 / 音量 / 亮度 / 模式 / 睡眠，单击上/下 选行，OK 切数值，长按 OK 返回
 // 控件一次建好，按键只改文本与样式；刷新由 LVGL 定时器驱动，且只在值变化时才写 label，
 // 否则 5 次/秒的重绘会抢走播放任务的 CPU，I2S 直接断音。
 #include "player_ui.h"
@@ -35,6 +37,13 @@ LV_FONT_DECLARE(ui_font_cjk24);
 #define ROW_STEP    40
 #define SAFE_X      16
 
+// 设置页 5 项：行高从 48 收到 34，行距 42，才放得下多出来的「模式」「睡眠」
+#define SET_Y0      70
+#define SET_H       34
+#define SET_STEP    42
+
+#define SEEK_STEP_MS 10000
+
 #define C_BG        0x0B0E13
 #define C_CARD      0x161D27
 #define C_ACCENT    0xFFB020
@@ -44,11 +53,12 @@ LV_FONT_DECLARE(ui_font_cjk24);
 #define C_TRACK     0x232C38
 
 enum { PAGE_LIST, PAGE_PLAYER, PAGE_SET };
-enum { SET_SPEED, SET_VOLUME, SET_BRIGHT, SET_COUNT };
+enum { SET_SPEED, SET_VOLUME, SET_BRIGHT, SET_MODE, SET_SLEEP, SET_COUNT };
 
 static const uint16_t SPEEDS[] = { 50, 75, 100, 125, 150, 175, 200 };
 static const uint16_t VOLUMES[] = { 10, 20, 30, 40, 50, 60, 70, 80, 90, 100 };
 static const uint16_t BRIGHTS[] = { 30, 40, 50, 60, 70, 80, 90, 100 };
+static const uint8_t SLEEPS[] = { 0, 15, 30, 60 };
 
 static lv_obj_t *s_list_page;
 static lv_obj_t *s_player_page;
@@ -56,6 +66,7 @@ static lv_obj_t *s_set_page;
 
 static lv_obj_t *s_rows[ROWS];
 static lv_obj_t *s_row_marks[ROWS];
+static lv_obj_t *s_row_favs[ROWS];
 static lv_obj_t *s_row_nums[ROWS];
 static lv_obj_t *s_row_names[ROWS];
 static lv_obj_t *s_row_times[ROWS];
@@ -63,6 +74,8 @@ static lv_obj_t *s_count_label;
 static lv_obj_t *s_speed_label;
 static lv_obj_t *s_battery_label;
 
+static lv_obj_t *s_cover;
+static lv_obj_t *s_cover_dot;
 static lv_obj_t *s_idx_label;
 static lv_obj_t *s_title;
 static lv_obj_t *s_bar;
@@ -74,12 +87,15 @@ static lv_obj_t *s_set_rows[SET_COUNT];
 static lv_obj_t *s_set_marks[SET_COUNT];
 static lv_obj_t *s_set_names[SET_COUNT];
 static lv_obj_t *s_set_values[SET_COUNT];
-static int s_set_last[SET_COUNT + 1] = { -1, -1, -1, -1 };
+static int s_set_last[SET_COUNT + 1] = { -1, -1, -1, -1, -1, -1 };
 
 static int s_page = PAGE_LIST;
 static int s_sel;
 static int s_top;
 static int s_set_sel;
+// 断点：开机定位到上次那首，第一次按 OK 从断点位置接着播
+static int s_resume_idx = -1;
+static uint32_t s_resume_pos;
 
 static void fmt_time(char *buf, size_t len, uint32_t ms)
 {
@@ -97,6 +113,15 @@ static void fmt_speed(char *buf, size_t len, uint16_t pct)
         snprintf(buf, len, "%d.%dx", whole, frac / 10);
     } else {
         snprintf(buf, len, "%d.%02dx", whole, frac);
+    }
+}
+
+static const char *mode_name(uint8_t mode)
+{
+    switch (mode) {
+    case 1:  return "单曲";
+    case 2:  return "随机";
+    default: return "顺序";
     }
 }
 
@@ -135,6 +160,19 @@ static void style_page(lv_obj_t *page)
     lv_obj_remove_flag(page, LV_OBJ_FLAG_CLICKABLE);
 }
 
+// 切页：从下方 14px 淡入 160ms。动画只在切页时跑一次，不会和播放抢 CPU。
+static void fade_in(lv_obj_t *page)
+{
+    lv_anim_t a;
+    lv_anim_init(&a);
+    lv_anim_set_var(&a, page);
+    lv_anim_set_values(&a, 14, 0);
+    lv_anim_set_duration(&a, 160);
+    lv_anim_set_path_cb(&a, lv_anim_path_ease_out);
+    lv_anim_set_exec_cb(&a, (lv_anim_exec_xcb_t)lv_obj_set_y);
+    lv_anim_start(&a);
+}
+
 static void build_list_page(lv_obj_t *scr)
 {
     s_list_page = lv_obj_create(scr);
@@ -171,8 +209,14 @@ static void build_list_page(lv_obj_t *scr)
         s_row_nums[i] = make_label(row, F_14, lv_color_hex(C_DIM), LV_TEXT_ALIGN_LEFT, 18, 10);
         lv_label_set_text(s_row_nums[i], "");
 
-        s_row_names[i] = make_label(row, F_16, lv_color_hex(C_TEXT), LV_TEXT_ALIGN_LEFT, 44, 9);
-        lv_obj_set_width(s_row_names[i], 112);
+        // 收藏标记：不用 ★ 字符（字库里没有该字形），画一个 6px 紫点
+        s_row_favs[i] = make_card(row, 34, 15, 6, 6, 3);
+        lv_obj_set_style_bg_color(s_row_favs[i], lv_color_hex(C_ACCENT2), 0);
+        lv_obj_set_style_bg_opa(s_row_favs[i], LV_OPA_COVER, 0);
+        lv_obj_add_flag(s_row_favs[i], LV_OBJ_FLAG_HIDDEN);
+
+        s_row_names[i] = make_label(row, F_16, lv_color_hex(C_TEXT), LV_TEXT_ALIGN_LEFT, 46, 9);
+        lv_obj_set_width(s_row_names[i], 104);
         lv_label_set_long_mode(s_row_names[i], LV_LABEL_LONG_DOT);
         lv_label_set_text(s_row_names[i], "");
 
@@ -184,7 +228,7 @@ static void build_list_page(lv_obj_t *scr)
 
     lv_obj_t *hint = make_label(s_list_page, F_16, lv_color_hex(C_DIM), LV_TEXT_ALIGN_CENTER,
                                 0, 292);
-    lv_label_set_text(hint, "OK 播放   长按 设置");
+    lv_label_set_text(hint, "OK 播放  长按 收藏");
     lv_obj_set_width(hint, BSP_LCD_W);
 }
 
@@ -204,16 +248,30 @@ static void build_player_page(lv_obj_t *scr)
     lv_obj_set_width(s_idx_label, BSP_LCD_W);
     lv_label_set_text(s_idx_label, "");
 
-    // 封面区：没有图片资源，用渐变圆角块 + 中央音符符号，比纯文字有层次
-    lv_obj_t *cover = make_card(s_player_page, 20, 74, 200, 92, 16);
-    lv_obj_set_style_bg_color(cover, lv_color_hex(C_ACCENT), 0);
-    lv_obj_set_style_bg_grad_color(cover, lv_color_hex(C_ACCENT2), 0);
-    lv_obj_set_style_bg_grad_dir(cover, LV_GRAD_DIR_HOR, 0);
-    lv_obj_set_style_bg_opa(cover, LV_OPA_COVER, 0);
+    // 封面区：没有图片资源，用「按曲目生成的双色渐变 + 两个半透明叠圆 + 音符」做出层次。
+    // 颜色由曲目下标推出，切歌就换一套，不需要任何图片资产，也不占 Flash。
+    s_cover = make_card(s_player_page, 20, 74, 200, 92, 16);
+    lv_obj_set_style_bg_color(s_cover, lv_color_hex(C_ACCENT), 0);
+    lv_obj_set_style_bg_grad_color(s_cover, lv_color_hex(C_ACCENT2), 0);
+    lv_obj_set_style_bg_grad_dir(s_cover, LV_GRAD_DIR_HOR, 0);
+    lv_obj_set_style_bg_opa(s_cover, LV_OPA_COVER, 0);
 
-    lv_obj_t *note = make_label(cover, F_28, lv_color_hex(C_BG), LV_TEXT_ALIGN_CENTER, 0, 0);
+    lv_obj_t *c1 = make_card(s_cover, 126, -40, 128, 128, 64);
+    lv_obj_set_style_bg_color(c1, lv_color_hex(C_BG), 0);
+    lv_obj_set_style_bg_opa(c1, LV_OPA_10, 0);
+
+    lv_obj_t *c2 = make_card(s_cover, -44, 46, 100, 100, 50);
+    lv_obj_set_style_bg_color(c2, lv_color_hex(C_BG), 0);
+    lv_obj_set_style_bg_opa(c2, LV_OPA_10, 0);
+
+    lv_obj_t *note = make_label(s_cover, F_28, lv_color_hex(C_BG), LV_TEXT_ALIGN_CENTER, 0, 0);
     lv_label_set_text(note, LV_SYMBOL_AUDIO);
     lv_obj_align(note, LV_ALIGN_CENTER, 0, 0);
+
+    s_cover_dot = make_card(s_cover, 178, 12, 10, 10, 5);
+    lv_obj_set_style_bg_color(s_cover_dot, lv_color_hex(C_TEXT), 0);
+    lv_obj_set_style_bg_opa(s_cover_dot, LV_OPA_COVER, 0);
+    lv_obj_add_flag(s_cover_dot, LV_OBJ_FLAG_HIDDEN);
 
     s_title = make_label(s_player_page, F_16, lv_color_hex(C_TEXT), LV_TEXT_ALIGN_CENTER,
                          16, 174);
@@ -250,13 +308,13 @@ static void build_player_page(lv_obj_t *scr)
 
     lv_obj_t *hint = make_label(s_player_page, F_16, lv_color_hex(C_DIM), LV_TEXT_ALIGN_CENTER,
                                 0, 292);
-    lv_label_set_text(hint, "OK 暂停/继续  长按 返回");
+    lv_label_set_text(hint, "OK 暂停  长按上下 快退快进");
     lv_obj_set_width(hint, BSP_LCD_W);
 }
 
 static void build_set_page(lv_obj_t *scr)
 {
-    static const char *names[SET_COUNT] = { "倍速", "音量", "亮度" };
+    static const char *names[SET_COUNT] = { "倍速", "音量", "亮度", "模式", "睡眠" };
 
     s_set_page = lv_obj_create(scr);
     style_page(s_set_page);
@@ -268,25 +326,25 @@ static void build_set_page(lv_obj_t *scr)
     lv_obj_set_width(head, BSP_LCD_W);
 
     for (int i = 0; i < SET_COUNT; i++) {
-        lv_obj_t *row = make_card(s_set_page, SAFE_X, 88 + i * 58, ROW_W, 48, 14);
+        lv_obj_t *row = make_card(s_set_page, SAFE_X, SET_Y0 + i * SET_STEP, ROW_W, SET_H, 12);
         lv_obj_set_style_bg_color(row, lv_color_hex(C_CARD), 0);
         s_set_rows[i] = row;
 
-        s_set_marks[i] = make_card(row, 7, 15, 3, 18, 2);
+        s_set_marks[i] = make_card(row, 7, 8, 3, 18, 2);
         lv_obj_set_style_bg_color(s_set_marks[i], lv_color_hex(C_ACCENT), 0);
 
-        s_set_names[i] = make_label(row, F_16, lv_color_hex(C_TEXT), LV_TEXT_ALIGN_LEFT, 20, 15);
+        s_set_names[i] = make_label(row, F_16, lv_color_hex(C_TEXT), LV_TEXT_ALIGN_LEFT, 20, 7);
         lv_label_set_text(s_set_names[i], names[i]);
 
         s_set_values[i] = make_label(row, F_16, lv_color_hex(C_ACCENT), LV_TEXT_ALIGN_RIGHT,
-                                     0, 15);
-        lv_obj_set_width(s_set_values[i], 90);
-        lv_obj_align(s_set_values[i], LV_ALIGN_TOP_RIGHT, -16, 15);
+                                     0, 7);
+        lv_obj_set_width(s_set_values[i], 96);
+        lv_obj_align(s_set_values[i], LV_ALIGN_TOP_RIGHT, -14, 7);
         lv_label_set_text(s_set_values[i], "");
     }
 
     lv_obj_t *hint = make_label(s_set_page, F_16, lv_color_hex(C_DIM), LV_TEXT_ALIGN_CENTER,
-                                0, 292);
+                                0, 286);
     lv_label_set_text(hint, "OK 切换  长按 返回");
     lv_obj_set_width(hint, BSP_LCD_W);
 }
@@ -299,15 +357,13 @@ static int s_last_sel = -2;
 static int s_last_top = -2;
 static int s_last_n = -2;
 static int s_last_play = -2;
-static int s_last_spd = -1;
 
 static void refresh_list(void)
 {
     const int n = player_count();
-    int playing = -1;
     player_state_t st;
     player_get_state(&st);
-    playing = st.index;
+    const int playing = st.index;
 
     if (n > 0) {
         if (s_sel >= n) {
@@ -334,6 +390,7 @@ static void refresh_list(void)
     }
 
     const int spd = settings_speed_pct();
+    static int s_last_spd = -1;
     if (spd != s_last_spd) {
         char sp[8];
         fmt_speed(sp, sizeof(sp), (uint16_t)spd);
@@ -352,7 +409,7 @@ static void refresh_list(void)
     if (n > 0) {
         lv_label_set_text_fmt(s_count_label, "共 %d 首", n);
     } else {
-        lv_label_set_text(s_count_label, "曲库为空，先烧录 assets");
+        lv_label_set_text(s_count_label, "曲库为空 先烧录 assets");
     }
 
     for (int i = 0; i < ROWS; i++) {
@@ -367,6 +424,12 @@ static void refresh_list(void)
         const bool is_playing = (idx == playing) && (st.playing || st.paused);
         lv_obj_set_style_bg_opa(s_rows[i], active ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
         lv_obj_set_style_bg_opa(s_row_marks[i], active ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
+
+        if (settings_fav(idx)) {
+            lv_obj_remove_flag(s_row_favs[i], LV_OBJ_FLAG_HIDDEN);
+        } else {
+            lv_obj_add_flag(s_row_favs[i], LV_OBJ_FLAG_HIDDEN);
+        }
 
         char num[12];
         snprintf(num, sizeof(num), "%d", idx + 1);
@@ -384,22 +447,46 @@ static void refresh_list(void)
     }
 }
 
+// 封面配色：每个曲目一套双色渐变，色相按下标错开，视觉上每首都不一样
+static void cover_apply(int index)
+{
+    const uint16_t hue = (uint16_t)((index * 53 + 24) % 360);
+    const lv_color_t c1 = lv_color_hsv_to_rgb(hue, 82, 100);
+    const lv_color_t c2 = lv_color_hsv_to_rgb((uint16_t)((hue + 42) % 360), 72, 88);
+    lv_obj_set_style_bg_color(s_cover, c1, 0);
+    lv_obj_set_style_bg_grad_color(s_cover, c2, 0);
+}
+
 static int s_last_idx = -2;
 static int s_last_sec = -1;
 static int s_last_dur_s = -1;
 static int s_last_state = -1;
 static int s_last_speed = -1;
+static int s_last_fav = -2;
 
 static void refresh_player(void)
 {
     player_state_t st;
     player_get_state(&st);
 
+    const int fav = (st.index >= 0 && settings_fav(st.index)) ? 1 : 0;
+    if (fav != s_last_fav) {
+        if (fav) {
+            lv_obj_remove_flag(s_cover_dot, LV_OBJ_FLAG_HIDDEN);
+        } else {
+            lv_obj_add_flag(s_cover_dot, LV_OBJ_FLAG_HIDDEN);
+        }
+        s_last_fav = fav;
+    }
+
     char buf[32];
     if (st.index != s_last_idx) {
         lv_label_set_text(s_title, st.index >= 0 ? player_name(st.index) : "");
         snprintf(buf, sizeof(buf), "%d / %d", st.index >= 0 ? st.index + 1 : 0, st.count);
         lv_label_set_text(s_idx_label, buf);
+        if (st.index >= 0) {
+            cover_apply(st.index);
+        }
         s_last_idx = st.index;
     }
 
@@ -418,6 +505,7 @@ static void refresh_player(void)
         lv_label_set_text(s_time_now, t);
         s_last_sec = sec;
     }
+
     const int dur_s = (int)(dur / 1000);
     if (dur_s != s_last_dur_s) {
         fmt_time(t, sizeof(t), dur);
@@ -453,6 +541,15 @@ static void refresh_player(void)
     }
 }
 
+static void fmt_sleep(char *buf, size_t len, uint8_t minutes)
+{
+    if (minutes == 0) {
+        snprintf(buf, len, "关");
+    } else {
+        snprintf(buf, len, "%u 分", (unsigned)minutes);
+    }
+}
+
 static void refresh_set(void)
 {
     char buf[16];
@@ -482,6 +579,15 @@ static void refresh_set(void)
         lv_label_set_text(s_set_values[SET_BRIGHT], buf);
         s_set_last[SET_BRIGHT] = settings_brightness();
     }
+    if (settings_play_mode() != s_set_last[SET_MODE]) {
+        lv_label_set_text(s_set_values[SET_MODE], mode_name(settings_play_mode()));
+        s_set_last[SET_MODE] = settings_play_mode();
+    }
+    if (settings_sleep_min() != s_set_last[SET_SLEEP]) {
+        fmt_sleep(buf, sizeof(buf), settings_sleep_min());
+        lv_label_set_text(s_set_values[SET_SLEEP], buf);
+        s_set_last[SET_SLEEP] = settings_sleep_min();
+    }
 }
 
 static void show_page(int page)
@@ -493,12 +599,15 @@ static void show_page(int page)
     if (page == PAGE_LIST) {
         lv_obj_remove_flag(s_list_page, LV_OBJ_FLAG_HIDDEN);
         refresh_list();
+        fade_in(s_list_page);
     } else if (page == PAGE_PLAYER) {
         lv_obj_remove_flag(s_player_page, LV_OBJ_FLAG_HIDDEN);
         refresh_player();
+        fade_in(s_player_page);
     } else {
         lv_obj_remove_flag(s_set_page, LV_OBJ_FLAG_HIDDEN);
         refresh_set();
+        fade_in(s_set_page);
     }
 }
 
@@ -517,7 +626,6 @@ static void tick_cb(lv_timer_t *timer)
 // ---------------------------------------------------------------------------
 // 设置项：在候选值里找最接近的，再切到下一个
 // ---------------------------------------------------------------------------
-
 static int next_step(const uint16_t *steps, int n, int cur)
 {
     int best = 0;
@@ -532,7 +640,6 @@ static int next_step(const uint16_t *steps, int n, int cur)
 // ---------------------------------------------------------------------------
 // 对外接口
 // ---------------------------------------------------------------------------
-
 esp_err_t player_ui_init(void)
 {
     // LVGL 任务已在跑：建控件必须持锁。
@@ -547,13 +654,23 @@ esp_err_t player_ui_init(void)
     build_list_page(scr);
     build_player_page(scr);
     build_set_page(scr);
+
+    // 断点：把列表定位到上次那首，第一次按 OK 就从断点位置接着播
+    const int last = settings_last_index();
+    if (last >= 0 && last < player_count()) {
+        s_sel = last;
+        s_top = last;
+        s_resume_idx = last;
+        s_resume_pos = settings_last_pos_ms();
+    }
+
     show_page(PAGE_LIST);
     lv_timer_create(tick_cb, 200, NULL);
     bsp_lvgl_unlock();
     return ESP_OK;
 }
 
-void player_ui_move(int dir)
+void player_ui_click_updown(int dir)
 {
     if (!bsp_lvgl_lock(200)) {
         return;
@@ -584,6 +701,27 @@ void player_ui_move(int dir)
     bsp_lvgl_unlock();
 }
 
+void player_ui_long_updown(int dir)
+{
+    if (!bsp_lvgl_lock(200)) {
+        return;
+    }
+    if (s_page == PAGE_PLAYER) {
+        // 长按上/下：快退 / 快进 10 秒
+        player_state_t st;
+        player_get_state(&st);
+        if (st.index >= 0) {
+            const int64_t target = (int64_t)st.pos_ms + (dir > 0 ? SEEK_STEP_MS : -SEEK_STEP_MS);
+            player_seek_ms(target < 0 ? 0 : (uint32_t)target);
+        }
+    } else if (s_page == PAGE_LIST && player_count() > 0) {
+        settings_set_fav(s_sel, !settings_fav(s_sel));
+        s_last_sel = -2;   // 强制下一次刷新重画收藏点
+        refresh_list();
+    }
+    bsp_lvgl_unlock();
+}
+
 void player_ui_confirm(void)
 {
     if (!bsp_lvgl_lock(200)) {
@@ -602,15 +740,32 @@ void player_ui_confirm(void)
                                     settings_volume());
             settings_set_volume((uint8_t)VOLUMES[i]);
             player_set_volume((uint8_t)VOLUMES[i]);
-        } else {
+        } else if (s_set_sel == SET_BRIGHT) {
             const int i = next_step(BRIGHTS, (int)(sizeof(BRIGHTS) / sizeof(BRIGHTS[0])),
                                     settings_brightness());
             settings_set_brightness((uint8_t)BRIGHTS[i]);
             bsp_display_backlight((uint8_t)BRIGHTS[i]);
+        } else if (s_set_sel == SET_MODE) {
+            const uint8_t next = (uint8_t)((settings_play_mode() + 1) % 3);
+            settings_set_play_mode(next);
+            player_set_mode(next);
+        } else {
+            const int cur = settings_sleep_min();
+            int idx = 0;
+            for (int i = 0; i < (int)(sizeof(SLEEPS) / sizeof(SLEEPS[0])); i++) {
+                if (SLEEPS[i] == cur) {
+                    idx = i;
+                }
+            }
+            settings_set_sleep_min(SLEEPS[(idx + 1) % (sizeof(SLEEPS) / sizeof(SLEEPS[0]))]);
         }
         refresh_set();
     } else if (player_count() > 0) {
-        if (player_play(s_sel) == ESP_OK) {
+        const bool resume = (s_resume_idx == s_sel && s_resume_pos > 0);
+        const esp_err_t err = resume ? player_play_from(s_sel, s_resume_pos) : player_play(s_sel);
+        if (err == ESP_OK) {
+            s_resume_idx = -1;
+            s_resume_pos = 0;
             show_page(PAGE_PLAYER);
         }
     }

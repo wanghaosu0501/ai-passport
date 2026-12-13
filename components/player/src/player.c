@@ -12,6 +12,7 @@
 #include "esp_lc3_dec.h"
 #include "esp_log.h"
 #include "esp_opus_dec.h"
+#include "esp_random.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -60,6 +61,11 @@ static int s_cur = -1;
 static uint32_t s_frame;
 static bool s_playing;
 static bool s_paused;
+static uint8_t s_mode = 0;
+// 跳转只在任务里落地：界面把目标帧写进这两个变量，任务下一轮先做 ola_reset 再解码，
+// 否则跳过的那段残留窗会和新位置叠一起，听起来就是一声爆音。
+static volatile bool s_seek_req;
+static volatile uint32_t s_seek_frame;
 
 static esp_err_t audio_ensure(void)
 {
@@ -174,6 +180,17 @@ static void player_task(void *arg)
         frame = s_frame;
         taskEXIT_CRITICAL(&s_mux);
 
+        if (s_seek_req) {
+            taskENTER_CRITICAL(&s_mux);
+            if (s_seek_req) {
+                s_frame = s_seek_frame;
+                s_seek_req = false;
+                frame = s_frame;
+            }
+            taskEXIT_CRITICAL(&s_mux);
+            ola_reset();
+        }
+
         if (!run || cur < 0) {
             // 停播/暂停超过 3 秒就关掉音频链路（唯一持有者就是本任务，无并发开关）
             if (s_audio_ready && esp_timer_get_time() - last_active_us > AUDIO_IDLE_OFF_US) {
@@ -202,10 +219,20 @@ static void player_task(void *arg)
             s_ola_track = cur;
         }
         if (frame >= t->frames) {
-            // 一曲播完：循环到下一首（最后一首回到第一首）
+            // 一曲播完：按播放模式决定下一首
+            const int n = music_assets_count();
+            int next = cur;
+            if (s_mode == 1) {
+                next = cur;                       // 单曲循环：原地从头再来
+            } else if (s_mode == 2 && n > 1) {
+                const int r = (int)(esp_random() % (uint32_t)(n - 1));
+                next = (r >= cur) ? r + 1 : r;    // 随机：跳过当前这首
+            } else {
+                next = (cur + 1) % n;             // 顺序：最后一首回到第一首
+            }
             taskENTER_CRITICAL(&s_mux);
             if (s_cur == cur) {
-                s_cur = (cur + 1) % music_assets_count();
+                s_cur = next;
                 s_frame = 0;
             }
             taskEXIT_CRITICAL(&s_mux);
@@ -380,6 +407,53 @@ esp_err_t player_play(int i)
     s_paused = false;
     taskEXIT_CRITICAL(&s_mux);
     return ESP_OK;
+}
+
+esp_err_t player_play_from(int i, uint32_t pos_ms)
+{
+    if (i < 0 || i >= music_assets_count()) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    const music_header_t *h = music_assets_header();
+    const music_track_t *t = music_assets_track(i);
+    uint32_t frame = (h && h->frame_ms) ? pos_ms / h->frame_ms : 0;
+    if (t && frame >= t->frames) {
+        frame = t->frames ? t->frames - 1 : 0;
+    }
+    taskENTER_CRITICAL(&s_mux);
+    s_cur = i;
+    s_frame = frame;
+    s_seek_frame = frame;
+    s_seek_req = true;     // 让任务清掉旧的重叠窗再接着解码
+    s_playing = true;
+    s_paused = false;
+    taskEXIT_CRITICAL(&s_mux);
+    return ESP_OK;
+}
+
+void player_seek_ms(uint32_t pos_ms)
+{
+    const music_header_t *h = music_assets_header();
+    const int cur = s_cur;
+    const music_track_t *t = music_assets_track(cur);
+    if (!h || !h->frame_ms || !t) {
+        return;
+    }
+    uint32_t frame = pos_ms / h->frame_ms;
+    if (frame >= t->frames) {
+        frame = t->frames ? t->frames - 1 : 0;
+    }
+    taskENTER_CRITICAL(&s_mux);
+    if (s_cur == cur) {
+        s_seek_frame = frame;
+        s_seek_req = true;
+    }
+    taskEXIT_CRITICAL(&s_mux);
+}
+
+void player_set_mode(uint8_t mode)
+{
+    s_mode = mode > 2 ? 0 : mode;
 }
 
 void player_toggle(void)
